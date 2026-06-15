@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>后台管理看板 - 宠物寄养管理系统</title>
+  <link rel="stylesheet" href="css/common.css">
+  <style>
+    .pie-chart-svg {
+      width: 260px;
+      height: 260px;
+      transform: rotate(-90deg);
+    }
+    .bar-chart {
+      margin-top: 20px;
+    }
+    .bar-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 15px;
+    }
+    .bar-label {
+      width: 80px;
+      font-size: 14px;
+      color: #4a5568;
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+    .bar-track {
+      flex: 1;
+      height: 28px;
+      background: #edf2f7;
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 8px;
+      transition: width 0.8s ease;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 10px;
+      color: white;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .bed-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 12px;
+      margin-top: 15px;
+    }
+    .bed-cell {
+      padding: 15px 10px;
+      border-radius: 12px;
+      text-align: center;
+      transition: all 0.3s;
+      border: 2px solid transparent;
+    }
+    .bed-cell.available {
+      background: #f0fff4;
+      border-color: #9ae6b4;
+    }
+    .bed-cell.occupied {
+      background: #fff5f5;
+      border-color: #feb2b2;
+    }
+    .bed-cell-number {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #2d3748;
+    }
+    .bed-cell-status {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 10px;
+      display: inline-block;
+      font-weight: 500;
+    }
+    .bed-cell.available .bed-cell-status {
+      background: #c6f6d5;
+      color: #22543d;
+    }
+    .bed-cell.occupied .bed-cell-status {
+      background: #fed7d7;
+      color: #742a2a;
+    }
+    .bed-cell-pet {
+      font-size: 12px;
+      color: #4a5568;
+      margin-top: 6px;
+      line-height: 1.4;
+    }
+    .zone-section {
+      margin-bottom: 25px;
+    }
+    .zone-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #edf2f7;
+    }
+    .zone-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #2d3748;
+    }
+    .zone-sub {
+      font-size: 13px;
+      color: #718096;
+    }
+    .hourly-chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      height: 180px;
+      padding: 20px 0;
+      overflow-x: auto;
+    }
+    .hourly-bar-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 35px;
+      gap: 4px;
+    }
+    .hourly-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 140px;
+    }
+    .hourly-bar {
+      width: 7px;
+      border-radius: 3px 3px 0 0;
+      transition: height 0.5s ease;
+    }
+    .hourly-bar.feed { background: linear-gradient(to top, #f6ad55, #f6e05e); }
+    .hourly-bar.walk { background: linear-gradient(to top, #48bb78, #68d391); }
+    .hourly-bar.groom { background: linear-gradient(to top, #4299e1, #63b3ed); }
+    .hourly-bar.special { background: linear-gradient(to top, #f56565, #fc8181); }
+    .hourly-label {
+      font-size: 10px;
+      color: #a0aec0;
+      font-weight: 500;
+    }
+    .chart-legend {
+      display: flex;
+      gap: 20px;
+      justify-content: center;
+      margin-top: 15px;
+      flex-wrap: wrap;
+    }
+    .chart-legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: #4a5568;
+    }
+    .chart-legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body>
+  <div class="page-container">
+    <div class="page-header">
+      <div class="page-title">
+        <a href="index.html" class="back-btn">← 返回首页</a>
+        <h1>📊 后台管理看板</h1>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <span style="color:#718096;font-size:14px;">统计日期：<span id="statDate"></span></span>
+        <button class="btn btn-primary" onclick="refreshDashboard()">🔄 刷新</button>
+      </div>
+    </div>
+
+    <div class="stats-grid" id="statsGrid"></div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:25px;margin-bottom:25px;">
+      <div class="dashboard-section">
+        <h2 class="section-title">🐾 宠物类型分布</h2>
+        <div class="chart-container">
+          <div class="chart-pie">
+            <svg id="pieChart" class="pie-chart-svg" viewBox="0 0 100 100"></svg>
+            <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;">
+              <div id="pieTotal" style="font-size:36px;font-weight:700;color:#2d3748;"></div>
+              <div style="font-size:13px;color:#718096;">在院总数</div>
+            </div>
+          </div>
+          <div id="pieLegend" class="pie-legend"></div>
+        </div>
+      </div>
+
+      <div class="dashboard-section">
+        <h2 class="section-title">📋 今日照料概览</h2>
+        <div id="overviewStats"></div>
+        <div class="bar-chart" id="barChart"></div>
+      </div>
+    </div>
+
+    <div class="dashboard-section" style="margin-bottom:25px;">
+      <h2 class="section-title">⏰ 今日操作时间分布</h2>
+      <div class="hourly-chart" id="hourlyChart"></div>
+      <div class="chart-legend">
+        <div class="chart-legend-item"><span class="chart-legend-dot" style="background:#f6ad55;"></span>喂食</div>
+        <div class="chart-legend-item"><span class="chart-legend-dot" style="background:#48bb78;"></span>遛弯</div>
+        <div class="chart-legend-item"><span class="chart-legend-dot" style="background:#4299e1;"></span>梳毛</div>
+        <div class="chart-legend-item"><span class="chart-legend-dot" style="background:#f56565;"></span>特殊情况</div>
+      </div>
+    </div>
+
+    <div class="dashboard-section">
+      <h2 class="section-title">🏠 区域床位状态</h2>
+      <table class="capacity-table">
+        <thead>
+          <tr>
+            <th>区域</th>
+            <th>分区名称</th>
+            <th>床位类型</th>
+            <th>总床位</th>
+            <th>已占用</th>
+            <th>空余</th>
+            <th>入住率</th>
+            <th>状态</th>
+          </tr>
+        </thead>
+        <tbody id="capacityTable"></tbody>
+      </table>
+      <div id="bedDetailContainer"></div>
+    </div>
+  </div>
+
+  <div class="alert-modal" id="warningModal">
+    <div class="alert-content">
+      <div class="alert-icon">🚨</div>
+      <h2 class="alert-title">床位满额预警</h2>
+      <p class="alert-message" id="warningMessage"></p>
+      <button class="btn btn-danger" onclick="closeWarningModal()">我知道了</button>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    const typeColors = {
+      dog: '#ed8936',
+      cat: '#4299e1',
+      rabbit: '#f6ad55',
+      other: '#9f7aea'
+    };
+
+    const typeIcons = {
+      dog: '🐕',
+      cat: '🐱',
+      rabbit: '🐰',
+      other: '🐾'
+    };
+
+    async function init() {
+      const today = new Date();
+      document.getElementById('statDate').textContent = 
+        `${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日`;
+      
+      await refreshDashboard();
+      setInterval(refreshDashboard, 60000);
+    }
+
+    async function refreshDashboard() {
+      const [capacityResult, petTypesResult, overviewResult, bedsResult] = await Promise.all([
+        api.getDashboardCapacity(),
+        api.getDashboardPetTypes(),
+        api.getDashboardTodayOverview(),
+        api.getDashboardBeds()
+      ]);
+
+      if (capacityResult.code === 200) {
+        renderStats(capacityResult.data);
+        renderCapacityTable(capacityResult.data);
+        checkBedWarning(capacityResult.data);
+      }
+
+      if (petTypesResult.code === 200) {
+        renderPieChart(petTypesResult.data);
+      }
+
+      if (overviewResult.code === 200) {
+        renderOverview(overviewResult.data);
+        renderHourlyChart(overviewResult.data.hourlyStats);
+      }
+
+      if (bedsResult.code === 200) {
+        renderBedDetails(bedsResult.data);
+      }
+    }
+
+    function renderStats(data) {
+      const statsDiv = document.getElementById('statsGrid');
+      const statClass = data.isFull ? 'danger' : data.isWarning ? 'warning' : 'success';
+
+      statsDiv.innerHTML = `
+        <div class="stat-card ${statClass}">
+          <div class="stat-label">🛏️ 寄养容量</div>
+          <div class="stat-value">${data.occupiedBeds}<span style="font-size:20px;color:#a0aec0;">/${data.totalBeds}</span></div>
+          <div class="stat-sub">入住率：${data.occupancyRate}%</div>
+          <div class="stat-bar">
+            <div class="stat-bar-fill" style="width:${data.occupancyRate}%;background:${data.isFull ? 'linear-gradient(90deg,#f56565,#e53e3e)' : data.isWarning ? 'linear-gradient(90deg,#ed8936,#dd6b20)' : 'linear-gradient(90deg,#48bb78,#38a169)'};"></div>
+          </div>
+        </div>
+        <div class="stat-card success">
+          <div class="stat-label">✅ 空余床位</div>
+          <div class="stat-value">${data.availableBeds}</div>
+          <div class="stat-sub">可立即入住</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">🐾 在院宠物</div>
+          <div class="stat-value">${data.totalPets}</div>
+          <div class="stat-sub">今日新入住：${data.todayCheckIns} 只</div>
+        </div>
+        <div class="stat-card ${data.todaySpecials > 0 ? 'warning' : 'success'}">
+          <div class="stat-label">⚠️ 特殊情况</div>
+          <div class="stat-value">${data.todaySpecials}</div>
+          <div class="stat-sub">${data.todaySpecials > 0 ? '需要关注处理' : '一切正常'}</div>
+        </div>
+      `;
+    }
+
+    function renderPieChart(data) {
+      document.getElementById('pieTotal').textContent = data.total;
+      
+      const svg = document.getElementById('pieChart');
+      const cx = 50, cy = 50, r = 40;
+      const circumference = 2 * Math.PI * r;
+      
+      let cumulativePercent = 0;
+      const segments = data.typeStats.map(stat => {
+        const percent = parseFloat(stat.percent);
+        const dashArray = `${(percent / 100) * circumference} ${circumference}`;
+        const dashOffset = -(cumulativePercent / 100) * circumference;
+        cumulativePercent += percent;
+        return {
+          ...stat,
+          dashArray,
+          dashOffset,
+          color: typeColors[stat.type] || '#9f7aea'
+        };
+      });
+
+      svg.innerHTML = `
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#edf2f7" stroke-width="18"/>
+        ${segments.map(seg => `
+          <circle cx="${cx}" cy="${cy}" r="${r}" 
+            fill="none" stroke="${seg.color}" stroke-width="18"
+            stroke-dasharray="${seg.dashArray}"
+            stroke-dashoffset="${seg.dashOffset}"
+            style="transition: all 0.5s ease;"/>
+        `).join('')}
+      `;
+
+      document.getElementById('pieLegend').innerHTML = segments.map(seg => `
+        <div class="legend-item">
+          <span class="legend-color" style="background:${seg.color};"></span>
+          <span class="legend-label">${typeIcons[seg.type] || '🐾'} ${seg.name}</span>
+          <span class="legend-value">${seg.count}只</span>
+          <span class="legend-percent">${seg.percent}%</span>
+        </div>
+      `).join('');
+    }
+
+    function renderOverview(data) {
+      const s = data.stats;
+      document.getElementById('overviewStats').innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-bottom:25px;">
+          <div style="text-align:center;padding:18px;background:#fffaf0;border-radius:12px;">
+            <div style="font-size:26px;font-weight:700;color:#d69e2e;">${s.feed.done}<span style="font-size:14px;color:#a0aec0;">/${s.feed.total}</span></div>
+            <div style="font-size:12px;color:#718096;margin-top:4px;">🍽️ 喂食</div>
+          </div>
+          <div style="text-align:center;padding:18px;background:#f0fff4;border-radius:12px;">
+            <div style="font-size:26px;font-weight:700;color:#38a169;">${s.walk.done}<span style="font-size:14px;color:#a0aec0;">/${s.walk.total}</span></div>
+            <div style="font-size:12px;color:#718096;margin-top:4px;">🚶 遛弯</div>
+          </div>
+          <div style="text-align:center;padding:18px;background:#ebf8ff;border-radius:12px;">
+            <div style="font-size:26px;font-weight:700;color:#3182ce;">${s.groom.done}<span style="font-size:14px;color:#a0aec0;">/${s.groom.total}</span></div>
+            <div style="font-size:12px;color:#718096;margin-top:4px;">✨ 梳毛</div>
+          </div>
+          <div style="text-align:center;padding:18px;background:#faf5ff;border-radius:12px;">
+            <div style="font-size:26px;font-weight:700;color:#805ad5;">${data.completionRate}%</div>
+            <div style="font-size:12px;color:#718096;margin-top:4px;">📈 完成率</div>
+          </div>
+        </div>
+      `;
+
+      const totalMax = Math.max(s.feed.total, s.walk.total, s.groom.total, 1);
+      document.getElementById('barChart').innerHTML = `
+        <div class="bar-row">
+          <div class="bar-label">🍽️ 喂食</div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${(s.feed.total/totalMax)*100}%;background:linear-gradient(90deg,#f6ad55,#f6e05e);">${s.feed.done}/${s.feed.total}</div>
+          </div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label">🚶 遛弯</div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${(s.walk.total/totalMax)*100}%;background:linear-gradient(90deg,#48bb78,#68d391);color:#22543d;">${s.walk.done}/${s.walk.total}</div>
+          </div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label">✨ 梳毛</div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${(s.groom.total/totalMax)*100}%;background:linear-gradient(90deg,#4299e1,#63b3ed);">${s.groom.done}/${s.groom.total}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHourlyChart(hourlyStats) {
+      const hours = Object.keys(hourlyStats).sort();
+      const maxCount = Math.max(...hours.map(h => {
+        const s = hourlyStats[h];
+        return s.feed + s.walk + s.groom + s.special;
+      }), 1);
+      const maxHeight = 130;
+
+      document.getElementById('hourlyChart').innerHTML = hours.map(hour => {
+        const s = hourlyStats[hour];
+        const feedH = (s.feed / maxCount) * maxHeight;
+        const walkH = (s.walk / maxCount) * maxHeight;
+        const groomH = (s.groom / maxCount) * maxHeight;
+        const specialH = (s.special / maxCount) * maxHeight;
+        return `
+          <div class="hourly-bar-group">
+            <div class="hourly-bars">
+              <div class="hourly-bar feed" style="height:${feedH}px;" title="喂食:${s.feed}"></div>
+              <div class="hourly-bar walk" style="height:${walkH}px;" title="遛弯:${s.walk}"></div>
+              <div class="hourly-bar groom" style="height:${groomH}px;" title="梳毛:${s.groom}"></div>
+              <div class="hourly-bar special" style="height:${specialH}px;" title="特殊:${s.special}"></div>
+            </div>
+            <div class="hourly-label">${hour.split(':')[0]}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCapacityTable(data) {
+      const tbody = document.getElementById('capacityTable');
+      tbody.innerHTML = data.roomStats.map(room => {
+        const statusMap = {
+          full: { text: '满员', class: 'full' },
+          warning: { text: '紧张', class: 'warning' },
+          available: { text: '正常', class: 'available' }
+        };
+        const status = statusMap[room.status];
+        const bedTypeMap = {
+          'dog-large': '大型犬床',
+          'dog-small': '小型犬床',
+          'cat': '猫咪床',
+          'small': '小宠床'
+        };
+        return `
+          <tr>
+            <td><strong>${room.zone}区</strong></td>
+            <td>${room.name}</td>
+            <td>${bedTypeMap[room.bedType] || room.bedType}</td>
+            <td>${room.total}</td>
+            <td><strong>${room.occupied}</strong></td>
+            <td>${room.available}</td>
+            <td>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span>${room.rate}%</span>
+                <div style="flex:1;max-width:80px;height:6px;background:#e2e8f0;border-radius:3px;">
+                  <div style="height:100%;width:${room.rate}%;background:${room.status==='full'?'#f56565':room.status==='warning'?'#ed8936':'#48bb78'};border-radius:3px;"></div>
+                </div>
+              </div>
+            </td>
+            <td><span class="bed-tag ${status.class}">${status.text}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderBedDetails(beds) {
+      const zones = {};
+      beds.forEach(bed => {
+        if (!zones[bed.zone]) zones[bed.zone] = [];
+        zones[bed.zone].push(bed);
+      });
+
+      const zoneNames = {
+        'A': '犬类住宿区',
+        'B': '猫咪专区',
+        'C': '小宠专区'
+      };
+
+      const container = document.getElementById('bedDetailContainer');
+      container.innerHTML = Object.keys(zones).sort().map(zone => {
+        const zoneBeds = zones[zone].sort((a, b) => a.number.localeCompare(b.number));
+        const occupied = zoneBeds.filter(b => b.occupied).length;
+        return `
+          <div class="zone-section" style="margin-top:25px;">
+            <div class="zone-header">
+              <div class="zone-title">${zone}区 - ${zoneNames[zone] || zone}区</div>
+              <div class="zone-sub">已入住 ${occupied}/${zoneBeds.length} 个床位</div>
+            </div>
+            <div class="bed-grid">
+              ${zoneBeds.map(bed => `
+                <div class="bed-cell ${bed.occupied ? 'occupied' : 'available'}">
+                  <div class="bed-cell-number">${bed.number}</div>
+                  <span class="bed-cell-status">${bed.occupied ? '已占用' : '空余'}</span>
+                  ${bed.pet ? `
+                    <div class="bed-cell-pet">
+                      ${typeIcons[bed.pet.type] || '🐾'} ${bed.pet.name}<br>
+                      <span style="color:#a0aec0;font-size:10px;">${bed.pet.breed}</span>
+                    </div>
+                  ` : ''}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function checkBedWarning(data) {
+      const modal = document.getElementById('warningModal');
+      let warningText = '';
+
+      if (data.isFull) {
+        warningText = `⚠️ 所有床位已满！当前入住率 ${data.occupancyRate}%（${data.occupiedBeds}/${data.totalBeds}），已无空余床位可接待新宠物。`;
+      } else if (data.isWarning) {
+        const fullZones = data.roomStats.filter(r => r.status === 'full' || r.status === 'warning');
+        if (fullZones.length > 0) {
+          warningText = `当前空余床位仅剩 <strong style="color:#c53030;font-size:20px;">${data.availableBeds}</strong> 张，入住率达 <strong style="color:#c53030;">${data.occupancyRate}%</strong>。<br><br>`;
+          warningText += fullZones.map(z => 
+            `<div style="text-align:left;margin:8px 0;">• <strong>${z.zone}区${z.name}</strong>：仅剩 ${z.available} 张床位（${z.rate}%）</div>`
+          ).join('');
+        }
+      }
+
+      if (warningText) {
+        document.getElementById('warningMessage').innerHTML = warningText;
+        if (!modal.classList.contains('shown')) {
+          modal.classList.add('show');
+          modal.classList.add('shown');
+        }
+      }
+    }
+
+    function closeWarningModal() {
+      document.getElementById('warningModal').classList.remove('show');
+    }
+
+    init();
+  </script>
+</body>
+</html>

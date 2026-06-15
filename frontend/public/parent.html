@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>宠物家长端 - 宠物寄养管理系统</title>
+  <link rel="stylesheet" href="css/common.css">
+</head>
+<body>
+  <div class="page-container">
+    <div class="page-header">
+      <div class="page-title">
+        <a href="index.html" class="back-btn">← 返回首页</a>
+        <h1>🏠 宠物家长端</h1>
+      </div>
+      <div id="petSelector" class="pet-selector"></div>
+    </div>
+
+    <div id="petInfo" class="pet-info-header" style="background:white;border-radius:16px;padding:25px;margin-bottom:25px;box-shadow:0 4px 20px rgba(0,0,0,0.08);display:none;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:20px;">
+        <div>
+          <h2 id="petName" style="font-size:28px;color:#2d3748;margin-bottom:8px;"></h2>
+          <div id="petMeta" style="color:#718096;font-size:15px;line-height:1.8;"></div>
+        </div>
+        <div id="petStats" style="display:flex;gap:20px;flex-wrap:wrap;"></div>
+      </div>
+      <div id="specialNote" style="margin-top:15px;padding:12px 16px;background:#fffaf0;border-left:4px solid #ed8936;border-radius:8px;display:none;">
+        <span style="font-weight:600;color:#92400e;">📋 特别注意：</span>
+        <span id="noteText" style="color:#744210;"></span>
+      </div>
+    </div>
+
+    <div class="cards-grid" id="recordCards"></div>
+
+    <div class="timeline-container">
+      <h2 class="timeline-title">⏰ 今日照料时间线</h2>
+      <div class="timeline" id="timeline"></div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    let currentOwnerId = 1;
+    let currentPetId = null;
+    let petsList = [];
+
+    async function init() {
+      const ownersResult = await api.getOwners();
+      if (ownersResult.code === 200 && ownersResult.data.length > 0) {
+        currentOwnerId = ownersResult.data[0].id;
+      }
+
+      await loadPets();
+    }
+
+    async function loadPets() {
+      const result = await api.getPets(currentOwnerId);
+      if (result.code === 200) {
+        petsList = result.data;
+        renderPetSelector();
+        if (petsList.length > 0) {
+          currentPetId = petsList[0].id;
+          await loadPetData();
+        }
+      }
+    }
+
+    function renderPetSelector() {
+      const selector = document.getElementById('petSelector');
+      selector.innerHTML = petsList.map(pet => `
+        <div class="pet-chip ${pet.id === currentPetId ? 'active' : ''}" onclick="selectPet(${pet.id})">
+          ${getPetIcon(pet.type)} ${pet.name}
+        </div>
+      `).join('');
+    }
+
+    function getPetIcon(type) {
+      const icons = { dog: '🐕', cat: '🐱', rabbit: '🐰', other: '🐾' };
+      return icons[type] || '🐾';
+    }
+
+    async function selectPet(petId) {
+      currentPetId = petId;
+      renderPetSelector();
+      await loadPetData();
+    }
+
+    async function loadPetData() {
+      if (!currentPetId) return;
+      const result = await api.getPetTodayRecords(currentPetId);
+      if (result.code === 200) {
+        renderPetInfo(result.data);
+        renderRecordCards(result.data);
+        renderTimeline(result.data);
+      }
+    }
+
+    function renderPetInfo(data) {
+      const pet = data.pet;
+      const infoDiv = document.getElementById('petInfo');
+      infoDiv.style.display = 'block';
+
+      document.getElementById('petName').textContent = `${getPetIcon(pet.type)} ${pet.name}`;
+      document.getElementById('petMeta').innerHTML = `
+        ${pet.typeName} · ${pet.breed} · ${pet.age}岁 · ${pet.gender} · ${pet.weight}<br>
+        入住房间：${pet.roomNumber} · 主人：${pet.ownerName}
+      `;
+
+      const summary = data.summary;
+      const today = new Date();
+      const dateStr = `${today.getMonth() + 1}月${today.getDate()}日`;
+
+      document.getElementById('petStats').innerHTML = `
+        <div style="text-align:center;padding:15px 25px;background:#f0fff4;border-radius:12px;">
+          <div style="font-size:28px;font-weight:700;color:#38a169;">${summary.meals.done}/${summary.meals.total}</div>
+          <div style="font-size:13px;color:#718096;margin-top:4px;">🍽️ 三餐完成</div>
+        </div>
+        ${summary.walks.total > 0 ? `
+        <div style="text-align:center;padding:15px 25px;background:#f0fff4;border-radius:12px;">
+          <div style="font-size:28px;font-weight:700;color:#38a169;">${summary.walks.done}/${summary.walks.total}</div>
+          <div style="font-size:13px;color:#718096;margin-top:4px;">🚶 遛弯完成</div>
+        </div>` : ''}
+        <div style="text-align:center;padding:15px 25px;background:#ebf8ff;border-radius:12px;">
+          <div style="font-size:28px;font-weight:700;color:#3182ce;">${summary.grooms.done}/${summary.grooms.total}</div>
+          <div style="font-size:13px;color:#718096;margin-top:4px;">✨ 梳毛完成</div>
+        </div>
+        <div style="text-align:center;padding:15px 25px;background:#fefcbf;border-radius:12px;">
+          <div style="font-size:28px;font-weight:700;color:#d69e2e;">${dateStr}</div>
+          <div style="font-size:13px;color:#718096;margin-top:4px;">📅 今日日期</div>
+        </div>
+      `;
+
+      if (pet.specialNote) {
+        document.getElementById('specialNote').style.display = 'block';
+        document.getElementById('noteText').textContent = pet.specialNote;
+      } else {
+        document.getElementById('specialNote').style.display = 'none';
+      }
+    }
+
+    function renderRecordCards(data) {
+      const cardsDiv = document.getElementById('recordCards');
+      const { meals, walks, grooms, summary } = data;
+
+      let html = '';
+
+      html += `
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><span class="card-icon">🍽️</span> 三餐记录</div>
+            <div style="font-size:14px;color:${summary.meals.done === summary.meals.total ? '#38a169' : '#d69e2e'};">
+              <span class="status-dot ${summary.meals.done === summary.meals.total ? 'done' : 'pending'}"></span>
+              ${summary.meals.done}/${summary.meals.total} 已完成
+            </div>
+          </div>
+          ${meals.map(meal => renderRecordItem(meal.subtype + ' ' + meal.typeName, meal.time, meal.completed, meal.skipped, meal.note)).join('')}
+        </div>
+      `;
+
+      if (walks.length > 0) {
+        html += `
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title"><span class="card-icon">🚶</span> 遛弯记录</div>
+              <div style="font-size:14px;color:${summary.walks.done === summary.walks.total ? '#38a169' : '#d69e2e'};">
+                <span class="status-dot ${summary.walks.done === summary.walks.total ? 'done' : 'pending'}"></span>
+                ${summary.walks.done}/${summary.walks.total} 已完成
+              </div>
+            </div>
+            ${walks.map(walk => renderRecordItem(walk.typeName + (walk.duration ? ` (${walk.duration})` : ''), walk.time, walk.completed, walk.skipped, walk.note)).join('')}
+          </div>
+        `;
+      }
+
+      html += `
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><span class="card-icon">✨</span> 梳毛记录</div>
+            <div style="font-size:14px;color:${summary.grooms.done === summary.grooms.total ? '#38a169' : '#d69e2e'};">
+              <span class="status-dot ${summary.grooms.done === summary.grooms.total ? 'done' : 'pending'}"></span>
+              ${summary.grooms.done}/${summary.grooms.total} 已完成
+            </div>
+          </div>
+          ${grooms.map(groom => renderRecordItem(groom.typeName, groom.time, groom.completed, groom.skipped, groom.note)).join('')}
+        </div>
+      `;
+
+      if (summary.specials > 0) {
+        html += `
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title"><span class="card-icon">⚠️</span> 特殊情况</div>
+              <div style="font-size:14px;color:#e53e3e;">
+                <span class="status-dot skipped"></span>
+                ${summary.specials} 条记录
+              </div>
+            </div>
+            ${data.specials.map(s => `
+              <div class="record-item" style="flex-direction:column;align-items:flex-start;gap:8px;">
+                <div style="display:flex;justify-content:space-between;width:100%;">
+                  <span class="record-time">🕐 ${s.time} · ${s.subtype}</span>
+                  <span class="record-status skipped">特殊情况</span>
+                </div>
+                ${s.note ? `<div style="font-size:13px;color:#c53030;background:#fff5f5;padding:10px 14px;border-radius:8px;width:100%;">${s.note}</div>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      cardsDiv.innerHTML = html;
+    }
+
+    function renderRecordItem(title, time, completed, skipped, note) {
+      const statusClass = getStatusClass(completed, skipped);
+      const statusText = getStatusText(completed, skipped);
+      return `
+        <div class="record-item">
+          <span class="record-time">🕐 ${time} · ${title}</span>
+          <span class="record-status ${statusClass}">${statusText}</span>
+        </div>
+      `;
+    }
+
+    function renderTimeline(data) {
+      const timelineDiv = document.getElementById('timeline');
+      const records = data.timeline;
+
+      if (records.length === 0) {
+        timelineDiv.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">📭</div>
+            <div class="empty-text">今日暂无照料记录</div>
+          </div>
+        `;
+        return;
+      }
+
+      timelineDiv.innerHTML = records.map(record => {
+        const isSpecial = record.type === 'special';
+        let content = `${record.typeName}`;
+        if (record.subtype) content += ` · ${record.subtype}`;
+        if (record.duration) content += ` (${record.duration})`;
+
+        if (record.completed && record.createdBy) {
+          content += ` <span style="color:#a0aec0;font-weight:400;font-size:13px;">- ${record.createdBy}</span>`;
+        }
+
+        const iconMap = {
+          feed: '🍽️',
+          walk: '🚶',
+          groom: '✨',
+          special: '⚠️'
+        };
+
+        return `
+          <div class="timeline-item ${isSpecial ? 'special' : ''}">
+            <div class="timeline-time">${iconMap[record.type] || '📌'} ${record.time}</div>
+            <div class="timeline-content">${content}</div>
+            ${record.note ? `<div class="timeline-note">${record.note}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    init();
+  </script>
+</body>
+</html>

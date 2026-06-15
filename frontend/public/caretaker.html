@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>寄养看护操作台 - 宠物寄养管理系统</title>
+  <link rel="stylesheet" href="css/common.css">
+</head>
+<body>
+  <div class="page-container">
+    <div class="page-header">
+      <div class="page-title">
+        <a href="index.html" class="back-btn">← 返回首页</a>
+        <h1>👩‍⚕️ 寄养看护操作台</h1>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <span style="color:#718096;font-size:14px;">今日：<span id="todayDate"></span></span>
+        <button class="btn btn-primary" onclick="refreshAll()">🔄 刷新数据</button>
+      </div>
+    </div>
+
+    <div style="background:white;border-radius:16px;padding:20px 30px;margin-bottom:25px;box-shadow:0 4px 20px rgba(0,0,0,0.08);">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:15px;">
+        <div>
+          <h3 style="color:#2d3748;margin-bottom:8px;">📋 在院宠物概览</h3>
+          <p style="color:#718096;font-size:14px;">点击快捷按钮可实时更新宠物状态</p>
+        </div>
+        <div id="quickStats" style="display:flex;gap:20px;"></div>
+      </div>
+    </div>
+
+    <div class="pet-list" id="petList"></div>
+  </div>
+
+  <div class="alert-modal" id="noteModal">
+    <div class="alert-content">
+      <div class="alert-icon">📝</div>
+      <h3 class="alert-title" style="color:#2d3748;font-size:22px;">添加备注说明</h3>
+      <p class="alert-message" id="notePrompt">请填写本次操作的详细说明：</p>
+      <textarea id="noteInput" style="width:100%;min-height:100px;padding:15px;border:2px solid #e2e8f0;border-radius:12px;font-size:14px;resize:vertical;margin-bottom:20px;outline:none;" placeholder="请输入备注信息..."></textarea>
+      <div style="display:flex;gap:12px;justify-content:center;">
+        <button class="btn btn-secondary" onclick="closeNoteModal()">取消</button>
+        <button class="btn btn-primary" onclick="confirmNote()">确认提交</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    let petsData = [];
+    let recordsMap = {};
+    let pendingAction = null;
+    let selectedSpecialType = null;
+
+    const specialTypes = [
+      { type: '挑食', icon: '🍽️', color: '#ed8936' },
+      { type: '应激', icon: '😟', color: '#e53e3e' },
+      { type: '腹泻', icon: '💩', color: '#dd6b20' },
+      { type: '呕吐', icon: '🤢', color: '#c53030' },
+      { type: '食欲不振', icon: '😐', color: '#d69e2e' },
+      { type: '受伤', icon: '🩹', color: '#9b2c2c' }
+    ];
+
+    async function init() {
+      const today = new Date();
+      document.getElementById('todayDate').textContent = 
+        `${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日`;
+      
+      await refreshAll();
+      setInterval(refreshAll, 30000);
+    }
+
+    async function refreshAll() {
+      await loadPets();
+      await loadAllRecords();
+      renderStats();
+      renderPetList();
+    }
+
+    async function loadPets() {
+      const result = await api.getPets();
+      if (result.code === 200) {
+        petsData = result.data;
+      }
+    }
+
+    async function loadAllRecords() {
+      recordsMap = {};
+      for (const pet of petsData) {
+        const result = await api.getPetTodayRecords(pet.id);
+        if (result.code === 200) {
+          recordsMap[pet.id] = result.data;
+        }
+      }
+    }
+
+    function renderStats() {
+      const total = petsData.length;
+      let feedDone = 0, walkDone = 0, groomDone = 0, specialCount = 0;
+      let feedTotal = 0, walkTotal = 0, groomTotal = 0;
+
+      Object.values(recordsMap).forEach(data => {
+        const s = data.summary;
+        feedDone += s.meals.done;
+        feedTotal += s.meals.total;
+        walkDone += s.walks.done;
+        walkTotal += s.walks.total;
+        groomDone += s.grooms.done;
+        groomTotal += s.grooms.total;
+        specialCount += s.specials;
+      });
+
+      document.getElementById('quickStats').innerHTML = `
+        <div style="text-align:center;padding:10px 20px;background:#ebf4ff;border-radius:10px;">
+          <div style="font-size:24px;font-weight:700;color:#4299e1;">${total}</div>
+          <div style="font-size:12px;color:#718096;">🐾 在院宠物</div>
+        </div>
+        <div style="text-align:center;padding:10px 20px;background:#f0fff4;border-radius:10px;">
+          <div style="font-size:24px;font-weight:700;color:#48bb78;">${feedDone}/${feedTotal}</div>
+          <div style="font-size:12px;color:#718096;">🍽️ 喂食完成</div>
+        </div>
+        ${walkTotal > 0 ? `
+        <div style="text-align:center;padding:10px 20px;background:#f0fff4;border-radius:10px;">
+          <div style="font-size:24px;font-weight:700;color:#48bb78;">${walkDone}/${walkTotal}</div>
+          <div style="font-size:12px;color:#718096;">🚶 遛弯完成</div>
+        </div>` : ''}
+        <div style="text-align:center;padding:10px 20px;background:#ebf8ff;border-radius:10px;">
+          <div style="font-size:24px;font-weight:700;color:#4299e1;">${groomDone}/${groomTotal}</div>
+          <div style="font-size:12px;color:#718096;">✨ 梳毛完成</div>
+        </div>
+        ${specialCount > 0 ? `
+        <div style="text-align:center;padding:10px 20px;background:#fff5f5;border-radius:10px;">
+          <div style="font-size:24px;font-weight:700;color:#f56565;">${specialCount}</div>
+          <div style="font-size:12px;color:#718096;">⚠️ 特殊情况</div>
+        </div>` : ''}
+      `;
+    }
+
+    function renderPetList() {
+      const listDiv = document.getElementById('petList');
+      if (petsData.length === 0) {
+        listDiv.innerHTML = `
+          <div class="empty-state" style="grid-column:1/-1;">
+            <div class="empty-icon">🐾</div>
+            <div class="empty-text">暂无在院宠物</div>
+          </div>
+        `;
+        return;
+      }
+
+      listDiv.innerHTML = petsData.map(pet => {
+        const records = recordsMap[pet.id];
+        const summary = records ? records.summary : { meals: {done:0,total:3}, walks: {done:0,total:pet.type==='dog'?2:0}, grooms: {done:0,total:2}, specials: 0 };
+        const todaySpecials = records ? records.specials : [];
+        const todaySpecialsTypes = todaySpecials.map(s => s.subtype);
+
+        const headerClass = pet.type === 'cat' ? 'cat' : pet.type === 'rabbit' ? 'rabbit' : pet.type === 'other' ? 'other' : '';
+        const petIcons = { dog: '🐕', cat: '🐱', rabbit: '🐰', other: '🐾' };
+
+        return `
+          <div class="pet-card">
+            <div class="pet-card-header ${headerClass}">
+              <div class="pet-info">
+                <div>
+                  <div class="pet-name">${petIcons[pet.type] || '🐾'} ${pet.name}</div>
+                  <div style="font-size:13px;opacity:0.9;margin-top:4px;">${pet.breed} · ${pet.age}岁</div>
+                </div>
+                <span class="pet-type">${pet.typeName}</span>
+              </div>
+            </div>
+            <div class="pet-card-body">
+              <div class="pet-detail">
+                <div class="pet-detail-item"><strong>房间：</strong>${pet.roomNumber}</div>
+                <div class="pet-detail-item"><strong>体重：</strong>${pet.weight}</div>
+                <div class="pet-detail-item"><strong>性别：</strong>${pet.gender}</div>
+                <div class="pet-detail-item"><strong>主人：</strong>${pet.ownerName}</div>
+              </div>
+
+              ${pet.specialNote ? `
+                <div style="margin-bottom:15px;padding:10px 14px;background:#fffaf0;border-left:3px solid #ed8936;border-radius:6px;font-size:12px;color:#92400e;">
+                  ⚠️ ${pet.specialNote}
+                </div>
+              ` : ''}
+
+              <div style="margin-bottom:15px;display:flex;gap:8px;flex-wrap:wrap;">
+                <span style="font-size:12px;padding:4px 10px;background:#fefcbf;border-radius:10px;color:#744210;">
+                  🍽️ ${summary.meals.done}/${summary.meals.total}
+                </span>
+                ${summary.walks.total > 0 ? `
+                <span style="font-size:12px;padding:4px 10px;background:#c6f6d5;border-radius:10px;color:#22543d;">
+                  🚶 ${summary.walks.done}/${summary.walks.total}
+                </span>` : ''}
+                <span style="font-size:12px;padding:4px 10px;background:#bee3f8;border-radius:10px;color:#2c5282;">
+                  ✨ ${summary.grooms.done}/${summary.grooms.total}
+                </span>
+                ${summary.specials > 0 ? `
+                <span style="font-size:12px;padding:4px 10px;background:#fed7d7;border-radius:10px;color:#742a2a;">
+                  ⚠️ ${summary.specials}条异常
+                </span>` : ''}
+              </div>
+
+              <div class="action-buttons">
+                <button class="action-btn feed" onclick="handleQuickAction(${pet.id}, 'feed')">
+                  <span class="icon">🍽️</span>
+                  <span>喂食</span>
+                </button>
+                <button class="action-btn walk ${pet.type !== 'dog' ? '' : ''}" 
+                  style="${pet.type !== 'dog' ? 'opacity:0.5;cursor:not-allowed;' : ''}" 
+                  onclick="${pet.type !== 'dog' ? '' : `handleQuickAction(${pet.id}, 'walk')`}">
+                  <span class="icon">🚶</span>
+                  <span>遛弯</span>
+                </button>
+                <button class="action-btn groom" onclick="handleQuickAction(${pet.id}, 'groom')">
+                  <span class="icon">✨</span>
+                  <span>梳毛</span>
+                </button>
+              </div>
+
+              <div style="margin-bottom:12px;padding-top:12px;border-top:1px solid #edf2f7;">
+                <div style="font-size:13px;color:#718096;margin-bottom:8px;font-weight:500;">⚠️ 标记特殊情况：</div>
+                <div class="special-buttons">
+                  ${specialTypes.map(st => `
+                    <button class="special-btn ${todaySpecialsTypes.includes(st.type) ? 'active' : ''}" 
+                      onclick="handleMarkSpecial(${pet.id}, '${st.type}')"
+                      title="标记${st.type}">
+                      ${st.icon} ${st.type}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function handleQuickAction(petId, action) {
+      const pet = petsData.find(p => p.id === petId);
+      const actionNames = { feed: '喂食', walk: '遛弯', groom: '梳毛' };
+      const actionEmojis = { feed: '🍽️', walk: '🚶', groom: '✨' };
+      
+      pendingAction = { petId, action };
+      document.getElementById('notePrompt').textContent = `请为「${pet.name}」的${actionNames[action]}操作添加备注（可选）：`;
+      document.getElementById('noteInput').value = '';
+      document.getElementById('noteModal').classList.add('show');
+    }
+
+    function closeNoteModal() {
+      document.getElementById('noteModal').classList.remove('show');
+      pendingAction = null;
+      selectedSpecialType = null;
+    }
+
+    async function confirmNote() {
+      const note = document.getElementById('noteInput').value.trim();
+
+      if (pendingAction) {
+        const { petId, action } = pendingAction;
+        const pet = petsData.find(p => p.id === petId);
+        const actionNames = { feed: '喂食', walk: '遛弯', groom: '梳毛' };
+        
+        const result = await api.quickAction(petId, action);
+        if (result.code === 200) {
+          if (note) {
+            await api.updateRecord(result.data.id, { note });
+          }
+          showToast(`${pet.name} - ${actionNames[action]}记录成功！`);
+        } else {
+          showToast(result.message || '操作失败', 'error');
+        }
+      } else if (selectedSpecialType) {
+        const { petId, type } = selectedSpecialType;
+        const pet = petsData.find(p => p.id === petId);
+        
+        const result = await api.markSpecial(petId, type, note);
+        if (result.code === 200) {
+          showToast(`${pet.name} - 已标记「${type}」`, 'warning');
+        } else {
+          showToast(result.message || '操作失败', 'error');
+        }
+      }
+
+      closeNoteModal();
+      await refreshAll();
+    }
+
+    async function handleMarkSpecial(petId, type) {
+      const pet = petsData.find(p => p.id === petId);
+      selectedSpecialType = { petId, type };
+      document.getElementById('notePrompt').textContent = `请为「${pet.name}」的「${type}」情况添加详细说明：`;
+      document.getElementById('noteInput').value = '';
+      document.getElementById('noteModal').classList.add('show');
+    }
+
+    init();
+  </script>
+</body>
+</html>

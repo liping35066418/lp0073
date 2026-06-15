@@ -1,0 +1,12 @@
+{
+  "name": "pet-boarding-frontend",
+  "version": "1.0.0",
+  "description": "宠物寄养管理系统前端服务",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}
