@@ -15,6 +15,7 @@
       </div>
       <div style="display:flex;gap:10px;align-items:center;">
         <span style="color:#718096;font-size:14px;">今日：<span id="todayDate"></span></span>
+        <button class="btn btn-success" onclick="openCheckInModal()">🐾 办理入住</button>
         <button class="btn btn-primary" onclick="refreshAll()">🔄 刷新数据</button>
       </div>
     </div>
@@ -41,6 +42,79 @@
       <div style="display:flex;gap:12px;justify-content:center;">
         <button class="btn btn-secondary" onclick="closeNoteModal()">取消</button>
         <button class="btn btn-primary" onclick="confirmNote()">确认提交</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="alert-modal" id="checkInModal">
+    <div class="alert-content" style="max-width:620px;text-align:left;max-height:90vh;overflow-y:auto;">
+      <div style="text-align:center;margin-bottom:25px;">
+        <div class="alert-icon" style="font-size:48px;">🐾</div>
+        <h3 style="color:#2d3748;font-size:22px;margin-top:10px;">新增宠物 / 办理入住</h3>
+        <p style="color:#718096;font-size:14px;margin-top:6px;">请填写宠物及主人信息，系统将自动分配空闲床位</p>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:15px;">
+        <div>
+          <label style="display:block;font-size:13px;font-weight:600;color:#4a5568;margin-bottom:6px;">宠物名字 <span style="color:#e53e3e;">*</span></label>
+          <input id="ciName" type="text" placeholder="请输入宠物名字" style="width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;" onfocus="this.style.borderColor='#667eea'" onblur="this.style.borderColor='#e2e8f0'">
+        </div>
+        <div>
+          <label style="display:block;font-size:13px;font-weight:600;color:#4a5568;margin-bottom:6px;">宠物类型 <span style="color:#e53e3e;">*</span></label>
+          <select id="ciType" style="width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;background:white;">
+            <option value="">请选择类型</option>
+            <option value="dog">🐕 狗狗</option>
+            <option value="cat">🐱 猫咪</option>
+            <option value="rabbit">🐰 兔子</option>
+            <option value="other">🐾 其他</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block;font-size:13px;font-weight:600;color:#4a5568;margin-bottom:6px;">品种 <span style="color:#e53e3e;">*</span></label>
+          <input id="ciBreed" type="text" placeholder="如：金毛、英短、垂耳兔" style="width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;" onfocus="this.style.borderColor='#667eea'" onblur="this.style.borderColor='#e2e8f0'">
+        </div>
+        <div>
+          <label style="display:block;font-size:13px;font-weight:600;color:#4a5568;margin-bottom:6px;">年龄 <span style="color:#e53e3e;">*</span></label>
+          <input id="ciAge" type="number" min="0" placeholder="岁" style="width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;" onfocus="this.style.borderColor='#667eea'" onblur="this.style.borderColor='#e2e8f0'">
+        </div>
+        <div>
+          <label style="display:block;font-size:13px;font-weight:600;color:#4a5568;margin-bottom:6px;">性别 <span style="color:#e53e3e;">*</span></label>
+          <select id="ciGender" style="width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;background:white;">
+            <option value="">请选择</option>
+            <option value="公">公</option>
+            <option value="母">母</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block;font-size:13px;font-weight:600;color:#4a5568;margin-bottom:6px;">体重 <span style="color:#e53e3e;">*</span></label>
+          <input id="ciWeight" type="text" placeholder="如：5kg" style="width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;" onfocus="this.style.borderColor='#667eea'" onblur="this.style.borderColor='#e2e8f0'">
+        </div>
+      </div>
+
+      <div style="margin-top:15px;padding-top:15px;border-top:1px dashed #e2e8f0;">
+        <div style="font-size:14px;font-weight:600;color:#2d3748;margin-bottom:12px;">👤 主人信息</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:15px;">
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:#4a5568;margin-bottom:6px;">主人姓名 <span style="color:#e53e3e;">*</span></label>
+            <input id="ciOwnerName" type="text" placeholder="请输入主人姓名" style="width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;" onfocus="this.style.borderColor='#667eea'" onblur="this.style.borderColor='#e2e8f0'">
+          </div>
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;color:#4a5568;margin-bottom:6px;">联系电话 <span style="color:#e53e3e;">*</span></label>
+            <input id="ciOwnerPhone" type="text" placeholder="请输入联系电话" style="width:100%;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:14px;outline:none;" onfocus="this.style.borderColor='#667eea'" onblur="this.style.borderColor='#e2e8f0'">
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:15px;">
+        <label style="display:block;font-size:13px;font-weight:600;color:#4a5568;margin-bottom:6px;">特殊注意事项</label>
+        <textarea id="ciSpecialNote" placeholder="如：过敏、饮食禁忌、性格特点等（选填）" style="width:100%;min-height:70px;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:14px;resize:vertical;outline:none;" onfocus="this.style.borderColor='#667eea'" onblur="this.style.borderColor='#e2e8f0'"></textarea>
+      </div>
+
+      <div id="checkInError" style="display:none;margin-top:15px;padding:12px 16px;background:#fff5f5;border-left:3px solid #f56565;border-radius:8px;color:#c53030;font-size:13px;"></div>
+
+      <div style="display:flex;gap:12px;justify-content:center;margin-top:25px;">
+        <button class="btn btn-secondary" onclick="closeCheckInModal()">取消</button>
+        <button class="btn btn-success" id="checkInSubmitBtn" onclick="submitCheckIn()">✅ 确认办理入住</button>
       </div>
     </div>
   </div>
@@ -290,6 +364,66 @@
       document.getElementById('notePrompt').textContent = `请为「${pet.name}」的「${type}」情况添加详细说明：`;
       document.getElementById('noteInput').value = '';
       document.getElementById('noteModal').classList.add('show');
+    }
+
+    function openCheckInModal() {
+      document.getElementById('ciName').value = '';
+      document.getElementById('ciType').value = '';
+      document.getElementById('ciBreed').value = '';
+      document.getElementById('ciAge').value = '';
+      document.getElementById('ciGender').value = '';
+      document.getElementById('ciWeight').value = '';
+      document.getElementById('ciOwnerName').value = '';
+      document.getElementById('ciOwnerPhone').value = '';
+      document.getElementById('ciSpecialNote').value = '';
+      document.getElementById('checkInError').style.display = 'none';
+      document.getElementById('checkInModal').classList.add('show');
+    }
+
+    function closeCheckInModal() {
+      document.getElementById('checkInModal').classList.remove('show');
+    }
+
+    async function submitCheckIn() {
+      const name = document.getElementById('ciName').value.trim();
+      const type = document.getElementById('ciType').value;
+      const breed = document.getElementById('ciBreed').value.trim();
+      const age = document.getElementById('ciAge').value;
+      const gender = document.getElementById('ciGender').value;
+      const weight = document.getElementById('ciWeight').value.trim();
+      const ownerName = document.getElementById('ciOwnerName').value.trim();
+      const ownerPhone = document.getElementById('ciOwnerPhone').value.trim();
+      const specialNote = document.getElementById('ciSpecialNote').value.trim();
+
+      const errorDiv = document.getElementById('checkInError');
+
+      if (!name || !type || !breed || age === '' || !gender || !weight || !ownerName || !ownerPhone) {
+        errorDiv.textContent = '请填写所有带 * 的必填字段';
+        errorDiv.style.display = 'block';
+        return;
+      }
+
+      const btn = document.getElementById('checkInSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = '⏳ 办理中...';
+
+      try {
+        const result = await api.createPet({ name, type, breed, age, gender, weight, ownerName, ownerPhone, specialNote });
+        if (result.code === 200) {
+          showToast(`${name} 办理入住成功！分配床位：${result.data.roomNumber}`);
+          closeCheckInModal();
+          await refreshAll();
+        } else {
+          errorDiv.textContent = result.message || '办理入住失败';
+          errorDiv.style.display = 'block';
+        }
+      } catch (e) {
+        errorDiv.textContent = '网络错误，请稍后重试';
+        errorDiv.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✅ 确认办理入住';
+      }
     }
 
     init();

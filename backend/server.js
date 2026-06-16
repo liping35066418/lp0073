@@ -315,14 +315,14 @@ careRecords.push({
 });
 
 const petOwners = [
-  { id: 1, name: '张先生', pets: [1, 2] },
-  { id: 2, name: '李女士', pets: [3] },
-  { id: 3, name: '王同学', pets: [4] },
-  { id: 4, name: '赵先生', pets: [5] },
-  { id: 5, name: '陈女士', pets: [6] },
-  { id: 6, name: '刘女士', pets: [7] },
-  { id: 7, name: '孙先生', pets: [8] },
-  { id: 8, name: '周同学', pets: [9] }
+  { id: 1, name: '张先生', phone: '138****1234', pets: [1, 2] },
+  { id: 2, name: '李女士', phone: '139****5678', pets: [3] },
+  { id: 3, name: '王同学', phone: '137****9012', pets: [4] },
+  { id: 4, name: '赵先生', phone: '136****3456', pets: [5] },
+  { id: 5, name: '陈女士', phone: '135****7890', pets: [6] },
+  { id: 6, name: '刘女士', phone: '134****2345', pets: [7] },
+  { id: 7, name: '孙先生', phone: '133****6789', pets: [8] },
+  { id: 8, name: '周同学', phone: '132****0123', pets: [9] }
 ];
 
 app.get('/api/health', (req, res) => {
@@ -576,6 +576,94 @@ app.get('/api/owners/:id', (req, res) => {
   });
 });
 
+const typeNameMap = {
+  dog: '狗狗',
+  cat: '猫咪',
+  rabbit: '兔子',
+  other: '其他'
+};
+
+const typeBedPreference = {
+  dog: ['dog-large', 'dog-small'],
+  cat: ['cat'],
+  rabbit: ['small'],
+  other: ['small']
+};
+
+app.post('/api/pets', (req, res) => {
+  const { name, type, breed, age, gender, weight, ownerName, ownerPhone, specialNote } = req.body;
+
+  if (!name || !type || !breed || age === undefined || age === null || !gender || !weight || !ownerName || !ownerPhone) {
+    return res.status(400).json({ code: 400, message: '请填写所有必填字段：名字、类型、品种、年龄、性别、体重、主人姓名、主人电话' });
+  }
+
+  if (!typeNameMap[type]) {
+    return res.status(400).json({ code: 400, message: '无效的宠物类型，可选值：dog、cat、rabbit、other' });
+  }
+
+  const availableBeds = beds.filter(b => !b.occupied);
+  if (availableBeds.length === 0) {
+    return res.status(400).json({ code: 400, message: '抱歉，当前没有空余床位，无法办理入住' });
+  }
+
+  const preferredTypes = typeBedPreference[type] || [];
+  let assignedBed = availableBeds.find(b => preferredTypes.includes(b.type));
+  if (!assignedBed) {
+    assignedBed = availableBeds[0];
+  }
+
+  let owner = petOwners.find(o => o.name === ownerName && o.phone === ownerPhone);
+  let ownerId;
+  if (owner) {
+    ownerId = owner.id;
+  } else {
+    ownerId = petOwners.length + 1;
+    const newOwner = {
+      id: ownerId,
+      name: ownerName,
+      phone: ownerPhone,
+      pets: []
+    };
+    petOwners.push(newOwner);
+    owner = newOwner;
+  }
+
+  const newPetId = pets.length > 0 ? Math.max(...pets.map(p => p.id)) + 1 : 1;
+  const newPet = {
+    id: newPetId,
+    name,
+    type,
+    typeName: typeNameMap[type],
+    breed,
+    age: parseInt(age),
+    gender,
+    weight,
+    ownerId,
+    ownerName,
+    ownerPhone,
+    checkInDate: getToday(),
+    roomNumber: assignedBed.number,
+    bedId: assignedBed.id,
+    specialNote: specialNote || ''
+  };
+  pets.push(newPet);
+
+  assignedBed.occupied = true;
+  assignedBed.petId = newPetId;
+
+  owner.pets.push(newPetId);
+
+  generateMealRecords(newPetId);
+  generateWalkRecords(newPetId, type);
+  generateGroomRecords(newPetId);
+
+  res.json({
+    code: 200,
+    message: '宠物办理入住成功',
+    data: newPet
+  });
+});
+
 app.get('/api/dashboard/capacity', (req, res) => {
   const totalBeds = beds.length;
   const occupiedBeds = beds.filter(b => b.occupied).length;
@@ -740,6 +828,7 @@ app.listen(PORT, () => {
   console.log(`========================================`);
   console.log(`主要接口:`);
   console.log(`  GET  /api/pets                      - 宠物列表`);
+  console.log(`  POST /api/pets                      - 新增宠物/办理入住`);
   console.log(`  GET  /api/pets/:id/today-records    - 宠物当日记录`);
   console.log(`  POST /api/records                   - 创建记录`);
   console.log(`  POST /api/pets/:id/quick-action     - 快捷操作`);

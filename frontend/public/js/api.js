@@ -59,6 +59,13 @@ const api = {
     });
   },
 
+  async createPet(data) {
+    return this.request('/pets', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+  },
+
   async getOwners() {
     return this.request('/owners');
   },
